@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vehicle Tracking</title>
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      padding: 30px;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 30px;
+      text-align: center;
+      font-size: 28px;
+    }
+    .vehicles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .vehicle-card {
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      padding: 20px;
+      background: #f8f9fa;
+      transition: all 0.3s;
+      position: relative;
+    }
+    .vehicle-card:hover {
+      border-color: #667eea;
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+      transform: translateY(-2px);
+    }
+    .vehicle-card.online {
+      border-color: #4CAF50;
+    }
+    .vehicle-card.offline {
+      border-color: #f44336;
+      opacity: 0.6;
+    }
+    .status-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #4CAF50;
+    }
+    .vehicle-card.offline .status-badge {
+      background: #f44336;
+    }
+    .vehicle-id {
+      font-size: 20px;
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 15px;
+    }
+    .info {
+      display: flex;
+      justify-content: space-between;
+      margin: 8px 0;
+      font-size: 14px;
+      color: #555;
+    }
+    .label { font-weight: 600; color: #666; }
+    .value {
+      color: #333;
+      font-family: 'Courier New', monospace;
+    }
+    .timestamp {
+      font-size: 12px;
+      color: #999;
+      margin-top: 15px;
+      padding-top: 15px;
+      border-top: 1px solid #eee;
+    }
+    .status-text {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 4px;
+      display: inline-block;
+      margin-top: 10px;
+    }
+    .status-text.online {
+      background: #c8e6c9;
+      color: #2e7d32;
+    }
+    .status-text.offline {
+      background: #ffcdd2;
+      color: #c62828;
+    }
+    .empty {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚗 Vehicle Tracking System</h1>
+    <div id="vehicles" class="vehicles-grid">
+      <div class="empty">Waiting for connection...</div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    const vehicles = new Map();
+
+    socket.on('connect', () => {
+      console.log('✓ Connected to server');
+      socket.emit('get_vehicles');
+    });
+
+    socket.on('initial_vehicles', (data) => {
+      console.log('Initial vehicles:', data);
+      data.forEach(v => {
+        vehicles.set(v.vehicleId, v);
+        renderVehicle(v);
+      });
+    });
+
+    socket.on('location_update', (data) => {
+      console.log('Update:', data.vehicleId);
+      vehicles.set(data.vehicleId, data);
+      renderVehicle(data);
+    });
+
+    function renderVehicle(vehicle) {
+      const container = document.getElementById('vehicles');
+      if (container.querySelector('.empty')) {
+        container.innerHTML = '';
+      }
+
+      let card = document.getElementById(`vehicle_${vehicle.vehicleId}`);
+      if (!card) {
+        card = document.createElement('div');
+        card.id = `vehicle_${vehicle.vehicleId}`;
+        card.className = 'vehicle-card';
+        container.appendChild(card);
+      }
+
+      const isOnline = Date.now() - vehicle.timestamp < 65000;
+      card.className = `vehicle-card ${isOnline ? 'online' : 'offline'}`;
+
+      card.innerHTML = `
+        <div class="status-badge"></div>
+        <div class="vehicle-id">Vehicle #${vehicle.vehicleId}</div>
+        <div class="info">
+          <span class="label">Lat:</span>
+          <span class="value">${vehicle.lat?.toFixed(5) || '-'}</span>
+        </div>
+        <div class="info">
+          <span class="label">Lng:</span>
+          <span class="value">${vehicle.lng?.toFixed(5) || '-'}</span>
+        </div>
+        <div class="info">
+          <span class="label">Speed:</span>
+          <span class="value">${vehicle.speed || 0} km/h</span>
+        </div>
+        <div class="info">
+          <span class="label">Battery:</span>
+          <span class="value">${vehicle.battery || 0}%</span>
+        </div>
+        <span class="status-text ${isOnline ? 'online' : 'offline'}">
+          ${isOnline ? '🟢 Online' : '🔴 Offline'}
+        </span>
+        <div class="timestamp">
+          ⏱️ ${new Date(vehicle.timestamp).toLocaleTimeString('en-US')}
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>

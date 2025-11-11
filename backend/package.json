@@ -1,0 +1,15 @@
+{
+  "name": "vehicle-tracking-backend",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.5.4",
+    "redis": "^4.6.5",
+    "mqtt": "^4.3.7",
+    "cors": "^2.8.5"
+  }
+}
